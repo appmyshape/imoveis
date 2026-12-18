@@ -61,6 +61,38 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 footer{padding:22px;text-align:center;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.62);background:#060a08}
 @media(min-width:820px){.glass{right:auto;width:460px;left:44px;bottom:48px}.bigtitle{left:44px;bottom:30svh}.kicker{left:44px}.label{left:44px}.hotspot{right:110px}}
 @media(max-width:560px){.credit{font-size:9.5px;max-width:150px}.brand{font-size:16px}.glass{padding:17px}.num{font-size:58px}.bigtitle{bottom:26svh}}
+
+/* ===== Desktop/PC: cena ampla, mais cena visível, sem close cortando ===== */
+@media(min-width:901px) and (orientation:landscape){
+ header{padding:22px 38px}
+ .brand{font-size:23px}
+ .credit{font-size:12px}
+ #index{right:28px;gap:12px}
+ #index span{width:32px;height:32px;font-size:11px}
+ .kicker{left:48px;top:104px;font-size:16px}
+ .label{left:48px;top:116px;font-size:29px}
+ .bigtitle{left:48px;right:auto;max-width:44vw;bottom:96px;font-size:clamp(58px,5.4vw,96px)}
+ .stage:has(.glass) .bigtitle{bottom:min(46svh,430px)}
+ .glass{left:48px;right:auto;width:min(450px,34vw);bottom:48px;padding:24px 26px;border-radius:24px}
+ .glass h2{font-size:33px}
+ .glass p{font-size:15.5px}
+ .num{font-size:82px}
+ .hotspot{right:104px;bottom:118px;padding:13px 19px;font-size:14px}
+ .scrollhint{bottom:28px;font-size:14px}
+ .markers{left:30%;right:auto;width:56%}
+ .marker{font-size:13px;padding:8px 13px}
+ .final{padding:110px 40px 70px}
+ .finalcard{width:min(740px,92vw);padding:36px 40px}
+ .finalcard img{height:310px;object-position:center 38%}
+ .finalcard h2{font-size:58px}
+}
+@media(min-width:901px) and (orientation:landscape) and (max-height:820px){
+ .bigtitle{font-size:clamp(50px,4.6vw,72px);bottom:76px}
+ .stage:has(.glass) .bigtitle{bottom:min(48svh,360px)}
+ .glass{bottom:36px;padding:20px 22px}
+ .kicker{top:92px}.label{top:102px}
+ .hotspot{bottom:96px}
+}
 </style></head><body>
 <div id="loading"><div class="ring"></div><div>PREPARANDO O TOUR</div></div>
 <div id="progress"></div>
@@ -127,9 +159,39 @@ function draw(sc,p){
  const ctx=sc.ctx,W=sc.canvas.width,H=sc.canvas.height,im=sc.img;
  ctx.fillStyle='#060a08';ctx.fillRect(0,0,W,H);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- if(im&&im.complete&&im.naturalWidth){const zoom=1.02+p*.30,scale=Math.max(W/im.naturalWidth,H/im.naturalHeight)*zoom;
-  const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
-  ctx.drawImage(im,(W-w)/2,(H-h)/2-p*H*.04,w,h);}
+ if(im&&im.complete&&im.naturalWidth){const iw=im.naturalWidth,ih=im.naturalHeight;
+  if(W>H*1.02&&innerWidth>=901){
+   /* Desktop/PC: quadro central amplo (~56% da largura, altura toda),
+      janela vertical ancorada por cena mostrando mais da cena sem close
+      cortando; laterais = própria cena expandida desfocada/escurecida,
+      bordas fundidas (feather), sem pilar estreito nem faixa morta. */
+   const bw=112,bh=Math.max(63,Math.round(112*H/W));
+   if(!sc._bg||sc._bg.width!==bw||sc._bg.height!==bh){sc._bg=document.createElement('canvas');sc._bg.width=bw;sc._bg.height=bh;sc._bgFor=null;}
+   if(sc._bgFor!==im){const b=sc._bg.getContext('2d'),bs=Math.max(bw/iw,bh/ih);
+    b.drawImage(im,(bw-iw*bs)/2,(bh-ih*bs)/2,iw*bs,ih*bs);sc._bgFor=im;}
+   ctx.save();try{ctx.filter='brightness(.46) saturate(1.18)';}catch(e){}
+   ctx.drawImage(sc._bg,-W*.05,-H*.05,W*1.10,H*1.10);ctx.restore();
+   ctx.fillStyle='rgba(4,9,7,.20)';ctx.fillRect(0,0,W,H);
+   const TOP={aerea:[.02,.18],rua:[.03,.20],villa:[.02,.16],hall:[0,.14],sala:[.04,.20],cozinha:[.02,.18],piscina:[.03,.18]};
+   const t=TOP[sc.s.id]||[.02,.16];
+   let w=W*(.545+p*.03),scale=w/iw,h=ih*scale;
+   if(h<H){scale=H/ih;w=iw*scale;h=H;}
+   const fx=W*.58-w/2;
+   const fy=clamp(-h*(t[0]+(t[1]-t[0])*p),H-h,0);
+   ctx.save();try{ctx.filter='contrast(1.04) saturate(1.06)';}catch(e){}
+   ctx.drawImage(im,fx,fy,w,h);ctx.restore();
+   const feather=Math.min(W*.09,w*.20);
+   const gL=ctx.createLinearGradient(fx,0,fx+feather,0);
+   gL.addColorStop(0,'rgba(4,9,7,.52)');gL.addColorStop(1,'rgba(4,9,7,0)');
+   ctx.fillStyle=gL;ctx.fillRect(fx,0,feather,H);
+   const gR=ctx.createLinearGradient(fx+w-feather,0,fx+w,0);
+   gR.addColorStop(0,'rgba(4,9,7,0)');gR.addColorStop(1,'rgba(4,9,7,.52)');
+   ctx.fillStyle=gR;ctx.fillRect(fx+w-feather,0,feather,H);
+  }else{
+   const zoom=1.02+p*.30,scale=Math.max(W/iw,H/ih)*zoom;
+   const w=iw*scale,h=ih*scale;
+   ctx.drawImage(im,(W-w)/2,(H-h)/2-p*H*.04,w,h);
+  }}
  const fadeIn=clamp(p/.16),fadeOut=clamp((1-p)/.14),vis=Math.min(fadeIn,fadeOut);
  if(sc.card){const show=clamp((p-.08)/.18);sc.card.style.opacity=show;sc.card.style.transform='translateY('+((1-show)*46)+'px)';sc.card.style.pointerEvents=show>.6?'auto':'none';}
  if(sc.title){sc.title.style.opacity=clamp(1-Math.max(0,p-.62)/.2);sc.title.style.transform='translateY('+(-p*54)+'px)';}
